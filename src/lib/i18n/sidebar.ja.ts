@@ -79,6 +79,10 @@ export const SIDEBAR_JA: Record<string, string> = {
   "In selection": "選択中",
   "Close {n} agent?": "エージェント {n} 件を閉じますか？",
   "Close {n} agents?": "エージェント {n} 件を閉じますか？",
-  "Their panes close and the terminals in them end. A workspace whose last pane closes closes with it.": "ペインが閉じ、中のターミナルは終了します。最後のペインが閉じるワークスペースも一緒に閉じます。",
+  "Their panes close and the terminals in them end.": "ペインが閉じ、中のターミナルは終了します。",
+  "{n} of them is working or waiting for you.": "そのうち {n} 件は作業中か、応答を待っています。",
+  "{n} of them are working or waiting for you.": "そのうち {n} 件は作業中か、応答を待っています。",
+  "{n} workspace closes with them, as its last pane goes.": "最後のペインが閉じるワークスペース {n} 件も一緒に閉じます。",
+  "{n} workspaces close with them, as their last panes go.": "最後のペインが閉じるワークスペース {n} 件も一緒に閉じます。",
   "Some agents were not closed. Try again.": "一部のエージェントを閉じられませんでした。もう一度お試しください。",
 };

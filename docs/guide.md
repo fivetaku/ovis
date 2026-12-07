@@ -151,8 +151,11 @@ without the tag stay where they are.
 
 To close several agents at once, Cmd-click (Ctrl-click off a Mac) their rows in the **Agents** list,
 or Shift-click to pick every row between two; a pinned agent joins only when it is clicked itself.
+From the keyboard, Cmd+Enter (Ctrl+Enter off a Mac) on a focused row picks or unpicks it, and
+Shift+Enter picks every row up to it.
 The bar under the list says how many are picked: **Close** asks once, then closes each agent's pane
-as its own Close pane does, and **Cancel** or Esc drops the pick. With a pick, your Close pane
+as its own Close pane does, saying first how many are still working or waiting for you and which
+workspaces close with their last pane, and **Cancel** or Esc drops the pick. With a pick, your Close pane
 shortcut closes the picked agents instead. A watching device, a PC you only view and a locked agent
 cannot be picked.
 

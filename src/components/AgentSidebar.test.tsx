@@ -1479,6 +1479,40 @@ describe("AgentSidebar picks agents to close together (#5545)", () => {
     expect(closePickedAgents()).toBe(false);
   });
 
+  it("picks from the keyboard as from the pointer: Ctrl+Enter toggles the focused row, Shift+Enter picks up to it", async () => {
+    await page.render(view());
+    const key = (pane: string, modifiers: { ctrlKey?: boolean; shiftKey?: boolean }) => act(async () => {
+      rowOf(pane).querySelector(".agent-select")!.dispatchEvent(new page.window.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, ...modifiers }));
+    });
+    await key("w1C:p1", { ctrlKey: true });
+    expect(picked()).toEqual(["w1C:p1"]);
+    await key("w1F:p1", { shiftKey: true });
+    expect(picked()).toEqual(["w1C:p1", "w1D:p1", "w1E:p1", "w1F:p1"]);
+    await key("w1D:p1", { ctrlKey: true });
+    expect(picked()).toEqual(["w1C:p1", "w1E:p1", "w1F:p1"]);
+    expect(selected).toEqual([]);
+  });
+
+  it("says in the one question what a single close asks about apart: agents at work or waiting, and workspaces that close", async () => {
+    await page.render(view());
+    const body = async (panes: string[]) => {
+      for (const pane of panes) await click(pane, { ctrlKey: true });
+      await act(async () => { one(".agent-picks-close").click(); });
+      const said = label(one(".confirm-dialog .confirm-body"));
+      await act(async () => { one(".confirm-dialog .btn:not(.btn-danger)").click(); });
+      await act(async () => { one(".agent-picks-cancel").click(); });
+      return said;
+    };
+    // w1C works and w1D waits; every fixture workspace has the one pane
+    expect(await body(["w1C:p1", "w1D:p1", "w1E:p1"])).toBe("Their panes close and the terminals in them end. 2 of them are working or waiting for you. 3 workspaces close with them, as their last panes go.");
+    expect(await body(["w1E:p1"])).toBe("Their panes close and the terminals in them end. 1 workspace closes with them, as its last pane goes.");
+    const shared = roster().map((machine) => ({ ...machine, snapshot: machine.snapshot && { ...machine.snapshot,
+      panes: machine.snapshot.panes.map((pane) => ({ ...pane, workspace_id: "w1C" })) } }));
+    await page.render(view(false, shared));
+    expect(await body(["w1F:p1"])).toBe("Their panes close and the terminals in them end.");
+    expect(closed).toEqual([]);
+  });
+
   it("picks nothing on a watching device or a PC this one only views: a modified click opens the row as before", async () => {
     await page.render(view(true));
     await click("w1C:p1", { ctrlKey: true });

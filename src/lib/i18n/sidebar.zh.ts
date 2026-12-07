@@ -79,6 +79,10 @@ export const SIDEBAR_ZH: Record<string, string> = {
   "In selection": "已选择",
   "Close {n} agent?": "关闭 {n} 个代理？",
   "Close {n} agents?": "关闭 {n} 个代理？",
-  "Their panes close and the terminals in them end. A workspace whose last pane closes closes with it.": "其窗格会关闭，其中的终端会结束。最后一个窗格关闭的工作区也会一同关闭。",
+  "Their panes close and the terminals in them end.": "其窗格会关闭，其中的终端会结束。",
+  "{n} of them is working or waiting for you.": "其中 {n} 个正在工作或等待你的回应。",
+  "{n} of them are working or waiting for you.": "其中 {n} 个正在工作或等待你的回应。",
+  "{n} workspace closes with them, as its last pane goes.": "最后一个窗格关闭的 {n} 个工作区也会一同关闭。",
+  "{n} workspaces close with them, as their last panes go.": "最后一个窗格关闭的 {n} 个工作区也会一同关闭。",
   "Some agents were not closed. Try again.": "部分代理未能关闭。请重试。",
 };

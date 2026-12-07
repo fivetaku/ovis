@@ -501,6 +501,20 @@ export function AgentSidebar({ machines, selectedMachineId, selectedPaneId, stat
     window.requestAnimationFrame(() => sectionRef.current?.querySelector<HTMLElement>(".agent-select:enabled, .agent-section-toggle")?.focus({ preventScroll: true }));
   };
   const pickCount = pickedRows.length;
+  // what a single Close pane asks about apart, said in the one question: the agents still at work or waiting for you,
+  // and the workspaces whose last pane is among them
+  const pickedCloseBody = (list: readonly AgentRow[]): string => {
+    const busyCount = list.filter((row) => { const status = rowStatus(row); return status === "working" || status === "blocked"; }).length;
+    const keys = new Set(list.map(rowKey));
+    const emptied = new Set(list.filter(({ machine, entry }) => (machine.snapshot?.panes ?? [])
+      .filter((pane) => pane.workspace_id === entry.workspace.workspace_id)
+      .every((pane) => keys.has(sidebarPinKey(machine.id, pane.pane_id)))).map(({ machine, entry }) => `${machine.id}:${entry.workspace.workspace_id}`)).size;
+    return [
+      t("Their panes close and the terminals in them end."),
+      busyCount === 0 ? null : t(busyCount === 1 ? "{n} of them is working or waiting for you." : "{n} of them are working or waiting for you.", { n: busyCount }),
+      emptied === 0 ? null : t(emptied === 1 ? "{n} workspace closes with them, as its last pane goes." : "{n} workspaces close with them, as their last panes go.", { n: emptied }),
+    ].filter((part): part is string => part !== null).join(" ");
+  };
   // a pick folded out of sight is not closed by a key: folding the list drops it
   useEffect(() => { if (folded) clearPicks(); }, [folded]);
   const askToClosePicks = useRef<() => boolean>(() => false);
@@ -707,6 +721,13 @@ export function AgentSidebar({ machines, selectedMachineId, selectedPaneId, stat
           clearPicks();
           onSelect(machine.id, pane.pane_id);
         }}
+        // the keyboard's pick, as the pointer's: Cmd/Ctrl+Enter toggles the focused row, Shift+Enter picks up to it
+        onKeyDown={(event) => {
+          if (event.key !== "Enter" || event.altKey || event.nativeEvent.isComposing || watching) return;
+          if (!(event.shiftKey || (isMacPlatform() ? event.metaKey : event.ctrlKey))) return;
+          event.preventDefault();
+          pickRow(row, event.shiftKey);
+        }}
         onPointerDown={(event) => { if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && online && !selected && pane.agent != null) pressPane?.(machine.id, pane.pane_id); }}
         draggable={online}
         onDragStart={(event) => {
@@ -881,7 +902,7 @@ export function AgentSidebar({ machines, selectedMachineId, selectedPaneId, stat
       <button type="button" className="btn agent-picks-cancel" onClick={clearPicks}>{t("Cancel")}</button>
     </div>}
     {closingPicks !== null && <ConfirmDialog title={t(closingPicks.length === 1 ? "Close {n} agent?" : "Close {n} agents?", { n: closingPicks.length })}
-      body={t("Their panes close and the terminals in them end. A workspace whose last pane closes closes with it.")}
+      body={pickedCloseBody(closingPicks)}
       confirmLabel={t("Close")} onClose={() => setClosingPicks(null)} onConfirm={closePicked} />}
     {ownMenu.stopError !== null && <p className="sidebar-inline-error" role="alert">{ownMenu.stopError}</p>}
     {menu?.workspaces && menuRow && tabActions && <RowMenu key="workspaces" anchor={menu.anchor} point={menu.point} restoreFocusTo={menu.previousFocus} title={t("Move {tab} to", { tab: describe(menuRow).title })} onClose={closeMenu}
