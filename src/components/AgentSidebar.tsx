@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { BellOff, ChevronDown, ChevronRight, Ellipsis, Lock, Pin, Terminal } from "lucide-react";
+import { BellOff, ChevronDown, ChevronRight, Ellipsis, Lock, Pin, Terminal, X } from "lucide-react";
 
 import type { Machine } from "../../shared/machines.ts";
 import { paneStorageId } from "../../shared/machines.ts";
@@ -452,7 +452,7 @@ export function AgentSidebar({ machines, selectedMachineId, selectedPaneId, stat
   const wholePlace = (machine: Machine, parts: readonly (string | null)[]): string => [...new Set([machines.length > 1 ? machine.name : null, ...parts])].filter((part): part is string => part !== null && part !== "").join(" · ");
   const sheet = useMediaQuery(SHEET_QUERY);
   // Cmd/Ctrl-click and Shift-click pick rows to close together (#5545), as Finder and the Codex app's thread list pick:
-  // a plain click opens the row and drops the pick, Escape and Cancel drop it. A row is picked only where its pane can
+  // a plain click opens the row and drops the pick, Escape drops it, and a right-click on a picked row closes them. A row is picked only where its pane can
   // close from here: not on a watching device or a PC this one only views, not offline, not a locked agent
   const [picks, setPicks] = useState<ReadonlySet<string>>(() => new Set());
   const pickAnchor = useRef<string | null>(null);
@@ -838,6 +838,13 @@ export function AgentSidebar({ machines, selectedMachineId, selectedPaneId, stat
     if (snapshot === null || appLayout?.(machine.id).move === false || snapshot.panes.filter((pane) => pane.tab_id === entry.pane.tab_id).length !== 1) return [];
     return moveDestinations(snapshot.workspaces, entry.pane, entry.workspace.workspace_id);
   };
+  // a right-click on a picked row closes the whole pick (#5545), first in the row's own menu and after the same
+  // question; a row outside the pick keeps its menu as it was
+  const withPickItems = (row: AgentRow | undefined, rest: RowMenuItem[]): RowMenuItem[] => {
+    if (row === undefined || !pickedRows.includes(row)) return rest;
+    const close: RowMenuItem = { id: "close-picked", label: t(pickCount === 1 ? "Close {n} agent" : "Close {n} agents", { n: pickCount }), icon: X, danger: true, run: () => setClosingPicks(pickedRows) };
+    return [close, ...rest.map((item, index) => index === 0 ? { ...item, divider: true } : item)];
+  };
   const withTabItems = (row: AgentRow | undefined, own: RowMenuItem[]): RowMenuItem[] => {
     if (row === undefined || tabActions === undefined || row.machine.state !== "connected") return own;
     const { machine, entry } = row;
@@ -896,11 +903,6 @@ export function AgentSidebar({ machines, selectedMachineId, selectedPaneId, stat
     </div>
     {/* in the section from its first render, so the count it gets is read out */}
     <p className="visually-hidden" role="status">{pickCount > 0 ? t("{n} selected", { n: pickCount }) : null}</p>
-    {pickCount > 0 && !folded && <div className="agent-picks" role="group" aria-label={t("Selected agents")}>
-      <span className="agent-picks-count" aria-hidden="true">{t("{n} selected", { n: pickCount })}</span>
-      <button type="button" className="btn btn-danger agent-picks-close" onClick={() => setClosingPicks(pickedRows)}>{t("Close")}</button>
-      <button type="button" className="btn agent-picks-cancel" onClick={clearPicks}>{t("Cancel")}</button>
-    </div>}
     {closingPicks !== null && <ConfirmDialog title={t(closingPicks.length === 1 ? "Close {n} agent?" : "Close {n} agents?", { n: closingPicks.length })}
       body={pickedCloseBody(closingPicks)}
       confirmLabel={t("Close")} onClose={() => setClosingPicks(null)} onConfirm={closePicked} />}
@@ -910,10 +912,10 @@ export function AgentSidebar({ machines, selectedMachineId, selectedPaneId, stat
       items={agentTabMoveItems(moveTargets(menuRow), (workspaceId) => { void tabActions.moveTabToWorkspace({ machineId: menuRow.machine.id, tabId: menuRow.entry.pane.tab_id, workspaceId, notice: true }).catch(() => undefined); })} />}
     {menu && !menu.workspaces && menuShown && <RowMenu key="agent" anchor={menu.anchor} point={menu.point} restoreFocusTo={menu.previousFocus} title={menuShown.title} subtitle={menuShown.place} alert={menuBlocked ?? undefined} detail={menuShown.tokens.join(" · ") || undefined} onClose={closeMenu}
       header={<span className="row-menu-target"><span className="row-menu-target-name" title={menuShown.title}>{menuShown.title}</span>{menuShown.place && <span className="row-menu-target-place" title={menuShown.place}>{menuShown.place}</span>}</span>}
-      items={withTabItems(menuRow, menuRow === undefined ? [] : ownMenu.items(menuRow, {
+      items={withPickItems(menuRow, withTabItems(menuRow, menuRow === undefined ? [] : ownMenu.items(menuRow, {
         pin: () => runPin(menu),
         // a named group folded shut opens when an agent moves into it, so the agent stays in sight
         grouped: (name) => { if (groupFolds.includes(name)) toggleGroupFold(name); },
-      }))} />}
+      })))} />}
   </section>;
 }
