@@ -28,6 +28,11 @@ import { useHiddenMachines } from "../lib/hiddenMachines.ts";
 import { pruneSidebarPins, sidebarPinKey } from "../lib/sidebarPins.ts";
 import { PANE_DRAG_TYPE, paneDragData } from "../lib/split.ts";
 import { PanePressContext } from "../lib/paneSubmitContext.ts";
+import { registerPickedClose } from "../lib/agentPicks.ts";
+import { closePane } from "../lib/api.ts";
+import { isMacPlatform } from "../lib/shortcutBindings.ts";
+import { modalOpenBesides } from "../lib/shortcuts.ts";
+import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { AgentMark, hasAgentMark } from "./AgentMark.tsx";
 import type { AppActions } from "../lib/actions.ts";
 import type { LayoutOffer } from "../lib/machineContext.tsx";
@@ -446,6 +451,80 @@ export function AgentSidebar({ machines, selectedMachineId, selectedPaneId, stat
   const machineName = (machine: Machine): string | null => machines.length > 1 && !(settings.sidebarRows === "one" && machine.kind === "local") ? machine.name : null;
   const wholePlace = (machine: Machine, parts: readonly (string | null)[]): string => [...new Set([machines.length > 1 ? machine.name : null, ...parts])].filter((part): part is string => part !== null && part !== "").join(" · ");
   const sheet = useMediaQuery(SHEET_QUERY);
+  // Cmd/Ctrl-click and Shift-click pick rows to close together (#5545), as Finder and the Codex app's thread list pick:
+  // a plain click opens the row and drops the pick, Escape and Cancel drop it. A row is picked only where its pane can
+  // close from here: not on a watching device or a PC this one only views, not offline, not a locked agent
+  const [picks, setPicks] = useState<ReadonlySet<string>>(() => new Set());
+  const pickAnchor = useRef<string | null>(null);
+  // the agents the question names, as they were when it was asked: the list loses each one as herdr closes it
+  const [closingPicks, setClosingPicks] = useState<readonly AgentRow[] | null>(null);
+  const pickable = (row: AgentRow): boolean => !watching && row.machine.state === "connected" && row.machine.view_only !== true && !locked.has(rowKey(row));
+  const pickedRows = rows.filter((row) => picks.has(rowKey(row)) && pickable(row));
+  const clearPicks = (): void => {
+    pickAnchor.current = null;
+    if (picks.size > 0) setPicks(new Set());
+  };
+  const pickRow = (row: AgentRow, range: boolean): void => {
+    const key = rowKey(row);
+    const anchor = pickAnchor.current;
+    if (range && anchor !== null && anchor !== key) {
+      // the rows drawn between the two, in the order drawn; a folded row is passed over, and a pinned one too unless it
+      // is the row clicked: a pin keeps an agent out of a sweep, not out of a pick of its own
+      const drawn = [...sectionRef.current?.querySelectorAll<HTMLElement>(".agent-item:not([hidden])") ?? []].map((item) => item.dataset.pinKey ?? "");
+      const from = drawn.indexOf(anchor);
+      const to = drawn.indexOf(key);
+      if (from >= 0 && to >= 0) {
+        const between = new Set(drawn.slice(Math.min(from, to), Math.max(from, to) + 1));
+        const added = rows.filter((candidate) => between.has(rowKey(candidate)) && pickable(candidate) && (rowKey(candidate) === key || !pinned.includes(rowKey(candidate))));
+        setPicks(new Set([...picks, ...added.map(rowKey)]));
+        return;
+      }
+    }
+    if (!pickable(row)) return;
+    pickAnchor.current = key;
+    const next = new Set(picks);
+    if (next.has(key)) next.delete(key); else next.add(key);
+    setPicks(next);
+  };
+  const closePicked = async (): Promise<void> => {
+    // one after another, each as its pane's own Close pane asks herdr: a workspace whose last pane goes closes with it
+    const failed: AgentRow[] = [];
+    for (const row of closingPicks ?? []) {
+      try { await closePane(row.entry.pane.pane_id, row.machine.id); } catch { failed.push(row); }
+    }
+    setPicks(new Set(failed.map(rowKey)));
+    // a second try asks again for those alone
+    if (failed.length > 0) setClosingPicks(failed);
+    if (failed.length > 0) throw new Error(t("Some agents were not closed. Try again."));
+    pickAnchor.current = null;
+    setClosingPicks(null);
+    window.requestAnimationFrame(() => sectionRef.current?.querySelector<HTMLElement>(".agent-select:enabled, .agent-section-toggle")?.focus({ preventScroll: true }));
+  };
+  const pickCount = pickedRows.length;
+  // a pick folded out of sight is not closed by a key: folding the list drops it
+  useEffect(() => { if (folded) clearPicks(); }, [folded]);
+  const askToClosePicks = useRef<() => boolean>(() => false);
+  askToClosePicks.current = () => {
+    if (pickCount === 0) return false;
+    setClosingPicks(pickedRows);
+    return true;
+  };
+  useEffect(() => pickCount === 0 ? undefined : registerPickedClose(() => askToClosePicks.current()), [pickCount > 0]);
+  useEffect(() => {
+    if (pickCount === 0) return;
+    // Escape drops the pick from the list or from no focus at all (Safari does not focus a clicked button), never from a
+    // terminal or a field elsewhere, which keep their own Escape
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key !== "Escape" || event.isComposing || modalOpenBesides(null)) return;
+      const active = document.activeElement;
+      if (active !== null && active !== document.body && !sectionRef.current?.contains(active)) return;
+      event.preventDefault();
+      pickAnchor.current = null;
+      setPicks(new Set());
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [pickCount > 0]);
 
   const describe = (row: AgentRow) => {
     const { machine, entry } = row;
@@ -596,6 +675,7 @@ export function AgentSidebar({ machines, selectedMachineId, selectedPaneId, stat
     const line = restLines.get(row);
     const parentRow = depth > 0 ? allRows.find((candidate) => candidate.machine.id === machine.id && candidate.entry.pane.pane_id === pane.parent_pane_id) : undefined;
     const selected = machine.id === selectedMachineId && pane.pane_id === selectedPaneId;
+    const picked = picks.has(sidebarPinKey(machine.id, pane.pane_id)) && pickable(row);
     const filterContext = filter.active && machineFilter(filter, machine.id)?.matchedPanes.has(pane.pane_id) !== true;
     const { online, title, ownTitle, name, mark, context, place, markKind, tokens } = describe(row);
     const spoken = [title, markKind, ...(depth > 0 ? [] : [name, ...context.split(" · ")])];
@@ -615,19 +695,26 @@ export function AgentSidebar({ machines, selectedMachineId, selectedPaneId, stat
     const toggleMenu = (anchor: HTMLElement, point?: { x: number; y: number }, previousFocus?: HTMLElement | null): void =>
       setMenu(menuOpen ? null : { key: pinKey, anchor, point, previousFocus });
     const stateSaid = group !== undefined && knownStatus(status) === group;
-    return <li className={`agent-item${selected ? " is-selected" : ""}${online ? "" : " is-offline"}${filterContext ? " is-filter-context" : ""}`} key={paneStorageId(machine.id, pane.pane_id)} data-machine={machine.id} data-pane={pane.pane_id} data-pin-key={pinKey} data-depth={depth > 0 ? depth : undefined} data-more={line?.more ? "" : undefined} data-through={line?.through ? "" : undefined} hidden={hidden || undefined}
+    return <li className={`agent-item${selected ? " is-selected" : ""}${picked ? " is-picked" : ""}${online ? "" : " is-offline"}${filterContext ? " is-filter-context" : ""}`} key={paneStorageId(machine.id, pane.pane_id)} data-machine={machine.id} data-pane={pane.pane_id} data-pin-key={pinKey} data-depth={depth > 0 ? depth : undefined} data-more={line?.more ? "" : undefined} data-through={line?.through ? "" : undefined} hidden={hidden || undefined}
       data-state-said={stateSaid ? "" : undefined}
       data-state-own={group !== undefined && !stateSaid ? "" : undefined}
-      onMouseDownCapture={(event) => { if (event.button === 2 || (event.button === 0 && event.ctrlKey)) event.preventDefault(); }}
+      onMouseDownCapture={(event) => { if (event.button === 2 || (event.button === 0 && (event.ctrlKey || event.metaKey || event.shiftKey))) event.preventDefault(); }}
       onContextMenu={(event) => onRowContextMenu(event, toggleMenu)}>
-      <button type="button" className="agent-select agent-row" disabled={!online} aria-current={selected ? "true" : undefined} title={tooltip} onClick={() => onSelect(machine.id, pane.pane_id)}
-        onPointerDown={(event) => { if (event.button === 0 && !event.ctrlKey && online && !selected && pane.agent != null) pressPane?.(machine.id, pane.pane_id); }}
+      <button type="button" className="agent-select agent-row" disabled={!online} aria-current={selected ? "true" : undefined} title={tooltip} onClick={(event) => {
+          // a touch carries no modifier: a tap opens the row as before
+          const toggle = isMacPlatform() ? event.metaKey : event.ctrlKey;
+          if (!watching && (toggle || event.shiftKey)) { pickRow(row, event.shiftKey); return; }
+          clearPicks();
+          onSelect(machine.id, pane.pane_id);
+        }}
+        onPointerDown={(event) => { if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && online && !selected && pane.agent != null) pressPane?.(machine.id, pane.pane_id); }}
         draggable={online}
         onDragStart={(event) => {
           event.dataTransfer.effectAllowed = "move";
           event.dataTransfer.setData(PANE_DRAG_TYPE, paneDragData({ machineId: machine.id, paneId: pane.pane_id }));
         }}>
         {missingContext && <span className="visually-hidden">{missingContext} · </span>}
+        {picked && <span className="visually-hidden">{t("In selection")} · </span>}
         <AgentRowBody mark={mark} markKind={markKind} title={title} name={name} context={context} tokens={tokens} backgroundTasks={online ? pane.background_tasks : 0} plan={online ? pane.plan : undefined} paneContext={online && settings.sidebarContext ? pane.context : undefined} status={status} note={filterContext && selected ? t("Selected") : null} muted={muted?.includes(paneMuteKey(machine.id, pane.pane_id)) === true} locked={locked.has(pinKey)} blockedNote={blocked} blockedLabel={blockedShort} progress={online ? pane.agent_progress : undefined} helper={depth > 0} since={since} held={online && pane.acp_hold !== undefined} />
       </button>
       <div className="agent-actions">
@@ -786,6 +873,16 @@ export function AgentSidebar({ machines, selectedMachineId, selectedPaneId, stat
         </ul>}
       </>}
     </div>
+    {/* in the section from its first render, so the count it gets is read out */}
+    <p className="visually-hidden" role="status">{pickCount > 0 ? t("{n} selected", { n: pickCount }) : null}</p>
+    {pickCount > 0 && !folded && <div className="agent-picks" role="group" aria-label={t("Selected agents")}>
+      <span className="agent-picks-count" aria-hidden="true">{t("{n} selected", { n: pickCount })}</span>
+      <button type="button" className="btn btn-danger agent-picks-close" onClick={() => setClosingPicks(pickedRows)}>{t("Close")}</button>
+      <button type="button" className="btn agent-picks-cancel" onClick={clearPicks}>{t("Cancel")}</button>
+    </div>}
+    {closingPicks !== null && <ConfirmDialog title={t(closingPicks.length === 1 ? "Close {n} agent?" : "Close {n} agents?", { n: closingPicks.length })}
+      body={t("Their panes close and the terminals in them end. A workspace whose last pane closes closes with it.")}
+      confirmLabel={t("Close")} onClose={() => setClosingPicks(null)} onConfirm={closePicked} />}
     {ownMenu.stopError !== null && <p className="sidebar-inline-error" role="alert">{ownMenu.stopError}</p>}
     {menu?.workspaces && menuRow && tabActions && <RowMenu key="workspaces" anchor={menu.anchor} point={menu.point} restoreFocusTo={menu.previousFocus} title={t("Move {tab} to", { tab: describe(menuRow).title })} onClose={closeMenu}
       header={<span className="row-menu-target"><span className="row-menu-target-name">{t("Move {tab} to", { tab: describe(menuRow).title })}</span></span>}

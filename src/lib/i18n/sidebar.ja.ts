@@ -74,4 +74,11 @@ export const SIDEBAR_JA: Record<string, string> = {
   "Stop agents it called ({count})": "呼び出したエージェントをすべて停止 ({count})",
   "Some agents it called were not stopped. Try again.": "呼び出したエージェントの一部を停止できませんでした。もう一度お試しください。",
   "Close tab ({n} panes)": "タブを閉じる（{n} 個のペイン）",
+  "{n} selected": "{n} 件を選択中",
+  "Selected agents": "選択したエージェント",
+  "In selection": "選択中",
+  "Close {n} agent?": "エージェント {n} 件を閉じますか？",
+  "Close {n} agents?": "エージェント {n} 件を閉じますか？",
+  "Their panes close and the terminals in them end. A workspace whose last pane closes closes with it.": "ペインが閉じ、中のターミナルは終了します。最後のペインが閉じるワークスペースも一緒に閉じます。",
+  "Some agents were not closed. Try again.": "一部のエージェントを閉じられませんでした。もう一度お試しください。",
 };

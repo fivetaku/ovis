@@ -149,6 +149,13 @@ pane with `herdr pane report-metadata <pane_id> --source <id> --token role=backg
 moves up with the others until it is answered, and a pinned one stays in the pinned card. Panes
 without the tag stay where they are.
 
+To close several agents at once, Cmd-click (Ctrl-click off a Mac) their rows in the **Agents** list,
+or Shift-click to pick every row between two; a pinned agent joins only when it is clicked itself.
+The bar under the list says how many are picked: **Close** asks once, then closes each agent's pane
+as its own Close pane does, and **Cancel** or Esc drops the pick. With a pick, your Close pane
+shortcut closes the picked agents instead. A watching device, a PC you only view and a locked agent
+cannot be picked.
+
 Workspaces can be set apart the same way: tag each one a tool opens for its workers with
 `herdr workspace report-metadata <workspace_id> --source <id> --token role=background`, and turn on
 **Settings > Appearance > Background workspaces apart** (off by default). The sidebar then lists those

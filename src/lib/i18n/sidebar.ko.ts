@@ -74,4 +74,11 @@ export const SIDEBAR_KO: Record<string, string> = {
   "Stop agents it called ({count})": "부른 에이전트 모두 멈추기 ({count})",
   "Some agents it called were not stopped. Try again.": "부른 에이전트 일부를 멈추지 못했습니다. 다시 시도하세요.",
   "Close tab ({n} panes)": "탭 닫기 (패널 {n}개)",
+  "{n} selected": "{n}개 선택됨",
+  "Selected agents": "선택한 에이전트",
+  "In selection": "선택에 포함됨",
+  "Close {n} agent?": "에이전트 {n}개를 닫을까요?",
+  "Close {n} agents?": "에이전트 {n}개를 닫을까요?",
+  "Their panes close and the terminals in them end. A workspace whose last pane closes closes with it.": "패널이 닫히고 그 안의 터미널이 끝납니다. 마지막 패널이 닫히는 워크스페이스는 함께 닫힙니다.",
+  "Some agents were not closed. Try again.": "일부 에이전트를 닫지 못했습니다. 다시 시도하세요.",
 };

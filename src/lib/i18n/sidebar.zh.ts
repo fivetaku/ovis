@@ -74,4 +74,11 @@ export const SIDEBAR_ZH: Record<string, string> = {
   "Stop agents it called ({count})": "停止它调用的全部 Agent（{count}）",
   "Some agents it called were not stopped. Try again.": "部分被调用的 Agent 未能停止。请重试。",
   "Close tab ({n} panes)": "关闭标签页（{n} 个面板）",
+  "{n} selected": "已选择 {n} 个",
+  "Selected agents": "已选择的代理",
+  "In selection": "已选择",
+  "Close {n} agent?": "关闭 {n} 个代理？",
+  "Close {n} agents?": "关闭 {n} 个代理？",
+  "Their panes close and the terminals in them end. A workspace whose last pane closes closes with it.": "其窗格会关闭，其中的终端会结束。最后一个窗格关闭的工作区也会一同关闭。",
+  "Some agents were not closed. Try again.": "部分代理未能关闭。请重试。",
 };
