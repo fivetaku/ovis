@@ -74,4 +74,9 @@ export const SIDEBAR_JA: Record<string, string> = {
   "Stop agents it called ({count})": "呼び出したエージェントをすべて停止 ({count})",
   "Some agents it called were not stopped. Try again.": "呼び出したエージェントの一部を停止できませんでした。もう一度お試しください。",
   "Close tab ({n} panes)": "タブを閉じる（{n} 個のペイン）",
+  "Sort agents": "エージェントを並べ替え",
+  "A to Z": "昇順（A→Z）",
+  "Z to A": "降順（Z→A）",
+  "Newest first": "新しい変化を先頭",
+  "Oldest first": "古い変化を先頭",
 };
