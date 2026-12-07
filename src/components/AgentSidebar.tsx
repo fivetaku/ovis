@@ -385,7 +385,8 @@ export function AgentSidebar({ machines, selectedMachineId, selectedPaneId, stat
   const folded = alone ? false : filter.active ? filterFold ?? (collapsed && rows.length === 0) : collapsed;
   const backgroundFolded = filter.active ? backgroundFilterFold ?? false : backgroundCollapsed;
   const restingShown = filter.active ? restingFilterOpen ?? true : restingOpen;
-  const readerKey = [filter.query, restingShown, selectedMachineId, selectedPaneId, ...pinned].join("\n");
+  // a sort chosen from the list's head lets go of the hold: its pointer and focus are in the list as it is chosen
+  const readerKey = [filter.query, restingShown, selectedMachineId, selectedPaneId, settings.agentOrder, settings.agentGroups, settings.agentGroupSort, settings.agentSort.by, settings.agentSort.reverse, ...pinned].join("\n");
   const held = useRef<{ readerKey: string; order: readonly string[]; groups: ReadonlyMap<string, AgentGroup>; states: ReadonlyMap<string, AgentGroup>; active: ReadonlySet<string> } | null>(null);
   // the pointer or a finger on the list holds every row where it stands; the keyboard's focus holds the flat list only,
   // as a focused row that moves to a folded state group hands its focus to that group's heading

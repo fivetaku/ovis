@@ -1165,6 +1165,25 @@ describe("AgentSidebar fold memory", () => {
     expect(order()).toEqual(workspaceOrder);
   });
 
+  it("applies a sort chosen from the list's head at once, though the pointer and the focus that chose it are in the list (#3439's hold)", async () => {
+    stored.set("ovis:settings", JSON.stringify({ agentOrder: "workspace", sidebarRows: "two" }));
+    await page.render(<SettingsProvider><SidebarFilterProvider value={{ filter: inactive, reportBranches: () => {} }}>
+      <AgentSidebar machines={roster()} selectedMachineId="local" selectedPaneId={null} stateWord={(machine) => machine.state} onSelect={() => {}} />
+    </SidebarFilterProvider></SettingsProvider>);
+    const order = () => all("li[data-pane]").map((node) => node.dataset.pane ?? "");
+    const sortButton = () => one(".agent-sort-toggle");
+    // a real click: the pointer is over the list and the menu hands the focus back to the sort button
+    await act(async () => { pointer(one("section"), "pointerover"); sortButton().focus(); });
+    const workspaceOrder = order();
+    await act(async () => { sortButton().click(); });
+    await act(async () => { one('.row-menu button[data-item="order-name"]').click(); });
+    await act(async () => { sortButton().focus(); });
+    expect(order()).toEqual(["w1D:p1", "w1C:p1", "w1F:p1", "w1E:p1"]);
+    await act(async () => { sortButton().click(); });
+    await act(async () => { one('.row-menu button[data-item="order-workspace"]').click(); });
+    expect(order()).toEqual(workspaceOrder);
+  });
+
   it("a resting row that starts to wait while the pointer or focus is in the list shows through the closed resting line in its place, and moves up once they leave (#3439)", async () => {
     stored.set("ovis:settings", JSON.stringify({ agentOrder: "waiting" }));
     const withStatuses = (overrides: Record<string, AgentStatus>) => roster().map((machine) => ({
